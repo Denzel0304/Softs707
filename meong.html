@@ -184,6 +184,8 @@ function resize() {
   initScene();
 }
 window.addEventListener('resize', resize);
+// PC(넓은 가로 화면) 판별 — 모바일은 기존 그대로 유지
+function isDesk(){ return W>=900 && W>H; }
 
 const scenes = [
   { name:'봄 나무',      id:'spring_tree'    },
@@ -398,10 +400,15 @@ function drawSpringBG() {
   ctx.fillStyle = gr;
   ctx.fillRect(0, H*0.80, W, H*0.20);
 
-  const sx = W / 390;
-  const sy = H / 540;
+  // PC: 가로세로 같은 비율로 키우고 가운데 정렬 / 모바일: 기존 방식 유지
+  const desk = isDesk();
+  const _s = Math.min(W/390, H/540);
+  const sx = desk ? _s : W / 390;
+  const sy = desk ? _s : H / 540;
+  const ox = desk ? (W - 390*_s)/2 : 0;
 
   ctx.save();
+  ctx.translate(ox, 0);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -1245,7 +1252,8 @@ function loop() {
 let rainStars = [];
 function initRain() {
   particles = []; extras = [];
-  for(let i=0;i<140;i++) particles.push(makeRaindrop(true));
+  const rainCount = isDesk() ? Math.min(950, Math.max(450, Math.round(W*H/2600))) : 140;
+  for(let i=0;i<rainCount;i++) particles.push(makeRaindrop(true));
   rainStars = [];
   for(let i=0;i<28;i++) rainStars.push({
     x: Math.random()*W,
@@ -1258,6 +1266,22 @@ function initRain() {
 // 바람 방향 (전체 비에 동일하게, 천천히 바뀜)
 let rainWind = 0, rainWindTarget = (Math.random()-0.5)*0.4;
 function makeRaindrop(scatter) {
+  if(isDesk()){
+    // PC: 굵고 선명하고 빠른 빗줄기 — 각자 다른 깊이(ly)의 수면에 떨어짐
+    return {
+      type:'drop',
+      x: Math.random()*W,
+      y: scatter ? Math.random()*H : -10 - Math.random()*60,
+      ly: H*(0.77 + Math.random()*0.19),
+      vy: 7 + Math.random()*5,
+      vx: rainWind*5 + (Math.random()-0.5)*0.3,
+      swg: Math.random()*Math.PI*2,
+      swgS: 0.006+Math.random()*0.006,
+      len: 16 + Math.random()*18,
+      w: 0.9 + Math.random()*0.7,
+      a: 0.35 + Math.random()*0.35,
+    };
+  }
   return {
     type:'drop',
     x: Math.random()*W,
@@ -1331,6 +1355,18 @@ function drawRainBG() {
   wg.addColorStop(0,'rgba(12,20,36,0.97)'); wg.addColorStop(1,'rgba(5,10,20,1)');
   ctx.fillStyle=wg; ctx.fillRect(0,H*0.76,W,H*0.24);
 
+  // PC: 수면에 비치는 달빛 (물결이 더 잘 보이게)
+  if(isDesk()){
+    ctx.save();
+    ctx.translate(mx, H*0.85); ctx.scale(1, 0.2);
+    const rg=ctx.createRadialGradient(0,0,0,0,0,W*0.2);
+    rg.addColorStop(0,'rgba(210,230,255,0.20)');
+    rg.addColorStop(0.5,'rgba(170,205,250,0.07)');
+    rg.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(0,0,W*0.2,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
 
 
   // 수평선 은은한 달빛 번짐
@@ -1346,13 +1382,30 @@ function loopRain() {
   if(Math.random()<0.004) rainWindTarget=(Math.random()-0.5)*0.5;
   rainWind += (rainWindTarget-rainWind)*0.002;
 
+  const desk = isDesk();
   ctx.save();
   particles.forEach(p=>{
-    p.vx += (rainWind - p.vx)*0.01;
+    p.vx += ((desk ? rainWind*5 : rainWind) - p.vx)*0.01;
     p.swg += p.swgS;
-    p.x += p.vx + Math.sin(p.swg)*0.12;
+    p.x += p.vx + Math.sin(p.swg)*(desk ? 0.2 : 0.12);
     p.y += p.vy;
-    if(p.y > H*0.76){
+    if(desk && p.ly){
+      if(p.y > p.ly){
+        if(Math.random()<0.45){
+          const big = Math.random()<0.25;
+          extras.push({
+            type:'ripple', desk:true, big,
+            x: p.x, y: p.ly, r: 0,
+            maxR: big ? 38+Math.random()*30 : 14+Math.random()*14,
+            life: 0,
+            maxLife: big ? 170+Math.random()*80 : 110+Math.random()*60,
+            a: big ? 0.65 : 0.55,
+            lw: big ? 1.5 : 1.1,
+          });
+        }
+        Object.assign(p, makeRaindrop(false));
+      }
+    } else if(p.y > H*0.76){
       if(Math.random()<0.6){
         // 크기 다양하게 — 작은것 + 가끔 큰것
         const big = Math.random()<0.2;
@@ -1371,12 +1424,22 @@ function loopRain() {
       Object.assign(p, makeRaindrop(false));
     }
     ctx.globalAlpha = p.a;
-    ctx.strokeStyle = 'rgba(160,210,255,1)';
-    ctx.lineWidth = 0.55;
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x + p.vx*3, p.y - p.len);
-    ctx.stroke();
+    if(desk && p.ly){
+      ctx.strokeStyle = 'rgba(195,228,255,1)';
+      ctx.lineWidth = p.w;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx*(p.len/p.vy), p.y - p.len);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(160,210,255,1)';
+      ctx.lineWidth = 0.55;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + p.vx*3, p.y - p.len);
+      ctx.stroke();
+    }
   });
   ctx.restore();
 
@@ -1390,11 +1453,24 @@ function loopRain() {
     if(a < 0.004) return false;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.strokeStyle = 'rgba(120,185,240,1)';
+    ctx.strokeStyle = e.desk ? 'rgba(170,218,255,1)' : 'rgba(120,185,240,1)';
     ctx.lineWidth = e.lw || 0.6;
     ctx.beginPath();
     ctx.ellipse(e.x, e.y, e.r, e.r*0.25, 0, 0, Math.PI*2);
     ctx.stroke();
+    if(e.desk){
+      // 안쪽 두 번째 물결
+      ctx.globalAlpha = a*0.6;
+      ctx.beginPath();
+      ctx.ellipse(e.x, e.y, e.r*0.6, e.r*0.15, 0, 0, Math.PI*2);
+      ctx.stroke();
+      // 떨어지는 순간 반짝임
+      if(e.life < 9){
+        ctx.globalAlpha = 0.85*(1 - e.life/9);
+        ctx.fillStyle = 'rgba(235,245,255,1)';
+        ctx.beginPath(); ctx.arc(e.x, e.y, 2.4*(1 - e.life/9)+0.6, 0, Math.PI*2); ctx.fill();
+      }
+    }
     ctx.restore();
     return e.life < e.maxLife;
   });
@@ -1559,8 +1635,16 @@ startScreen.addEventListener('click', dismissStartScreen, {once:true});
   function spawnLeaf(){
     if(leaves.length>=MAX_LEAVES) return;
     const w=canvas.width, h=canvas.height;
-    const x=w*0.10+Math.random()*w*0.80;
-    const y=h*0.05+Math.random()*h*0.42;
+    let x=w*0.10+Math.random()*w*0.80;
+    let y=h*0.05+Math.random()*h*0.42;
+    let sizeMul=1;
+    if(w>=900 && w>h){
+      // PC: 나무 수관 범위 안에서 떨어지게
+      const s=Math.min(w/390,h/540), ox=(w-390*s)/2;
+      x=ox+s*(60+Math.random()*270);
+      y=s*(90+Math.random()*200);
+      sizeMul=Math.max(1,s*0.7);
+    }
     leaves.push({
       x, y,
       vx:(Math.random()-0.5)*0.5,
@@ -1570,7 +1654,7 @@ startScreen.addEventListener('click', dismissStartScreen, {once:true});
       swing:Math.random()*Math.PI*2,
       swingSpeed:0.018+Math.random()*0.018,
       swingAmp:0.6+Math.random()*0.9,
-      size:7+Math.random()*7,
+      size:(7+Math.random()*7)*sizeMul,
       alpha:0.55+Math.random()*0.3,
       color:COLORS[Math.floor(Math.random()*COLORS.length)],
     });

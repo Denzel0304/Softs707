@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비밀번호 생성기</title>
+<style>
+:root{color-scheme:light;--bg:#eef2f7;--card:#fff;--ink:#14213d;--sub:#56627a;--line:#d5dce8;--blue:#1f4fd1;--num:#1f4fd1;--sym:#c2410c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:560px;margin:0 auto;padding:24px 16px 40px}
+h1{margin:0 0 4px;font-size:1.6rem}
+p{margin:6px 0;color:var(--sub);font-size:.9rem}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 14px}
+button:focus-visible,input:focus-visible{outline:3px solid #8aa6f0;outline-offset:2px}
+[hidden]{display:none!important}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}
+.on{background:var(--ink);border-color:var(--ink);color:#fff}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+output{display:block;font:600 1.45rem/1.5 ui-monospace,Consolas,Menlo,monospace;word-break:break-all;padding:14px 0;border-bottom:2px dashed var(--line);user-select:all}
+.n{color:var(--num)}.s{color:var(--sym)}
+.row{display:flex;gap:8px;margin:12px 0}.row>*{flex:1}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+label{display:flex;align-items:center;gap:8px;min-height:40px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--blue)}
+input[type=range]{width:100%;height:36px;accent-color:var(--blue)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{min-width:44px;padding:0;font-family:ui-monospace,Consolas,monospace}
+meter{width:100%;height:14px}
+.text{width:100%;min-height:48px;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+</style>
+</head>
+<body>
+<main>
+<h1>비밀번호 생성기</h1>
+<p>모든 작업은 이 기기 안에서만 처리되며, 저장하거나 전송하지 않습니다.</p>
+<nav>
+  <button data-tab="rand" class="on">랜덤</button>
+  <button data-tab="word">외우기 쉬운</button>
+  <button data-tab="check">강도 검사</button>
+</nav>
+
+<section id="rand">
+  <output id="rOut"></output>
+  <meter id="rMeter" min="0" max="100" low="40" high="60" optimum="90"></meter>
+  <p id="rInfo"></p>
+  <div class="row"><button class="primary" id="rNew">새로 만들기</button><button data-copy="rOut">복사</button></div>
+  <label for="len">길이 <b id="lenVal">16</b>자</label>
+  <input type="range" id="len" min="8" max="64" value="16">
+  <label><input type="checkbox" id="up" checked>대문자 (A-Z)</label>
+  <label><input type="checkbox" id="low" checked>소문자 (a-z)</label>
+  <label><input type="checkbox" id="dig" checked>숫자 (0-9)</label>
+  <label><input type="checkbox" id="spc" checked>특수문자</label>
+  <div class="row"><button id="safe">자주 허용되는 것만</button><button id="all">전체 선택</button></div>
+  <div class="chips" id="chips"></div>
+  <label><input type="checkbox" id="amb" checked>헷갈리는 문자 제외 (l 1 I O 0)</label>
+</section>
+
+<section id="word" hidden>
+  <p>한글 단어를 <b>영문 입력 상태에서 한글 자판 그대로</b> 친 비밀번호입니다. 한글 단어만 외우면 됩니다.</p>
+  <p id="kor" style="font-size:1.15rem;color:var(--ink)"></p>
+  <output id="wOut"></output>
+  <meter id="wMeter" min="0" max="100" low="40" high="60" optimum="90"></meter>
+  <p id="wInfo"></p>
+  <div class="row"><button class="primary" id="wNew">새로 만들기</button><button data-copy="wOut">복사</button></div>
+  <label for="cnt">단어 수 <b id="cntVal">4</b>개</label>
+  <input type="range" id="cnt" min="3" max="6" value="4">
+  <label><input type="checkbox" id="cap" checked>첫 글자 대문자</label>
+  <label><input type="checkbox" id="wNum" checked>끝에 숫자 2개</label>
+  <label><input type="checkbox" id="wSym" checked>끝에 특수문자 1개</label>
+</section>
+
+<section id="check" hidden>
+  <label for="pw">검사할 비밀번호</label>
+  <input class="text" type="password" id="pw" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label><input type="checkbox" id="show">입력한 내용 보기</label>
+  <meter id="cMeter" min="0" max="100" low="40" high="60" optimum="90" value="0"></meter>
+  <p id="cInfo">비밀번호를 입력하면 결과가 나옵니다.</p>
+  <div id="tips"></div>
+  <p>간이 추정 결과입니다. 실제 유출 목록과는 대조하지 않으므로, 여러 사이트에 같은 비밀번호를 쓰지 마세요.</p>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const SYM = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+const SAFE = "!@#$%^&*";
+let picked = new Set(SAFE);
+
+// 편향 없는 보안 난수 (0 ~ n-1)
+function rnd(n){
+  const a = new Uint32Array(1), limit = Math.floor(4294967296 / n) * n;
+  do crypto.getRandomValues(a); while(a[0] >= limit);
+  return a[0] % n;
+}
+const pick = s => s[rnd(s.length)];
+
+function paint(el, text){
+  el.textContent = "";
+  for(const c of text){
+    const s = document.createElement("span");
+    s.textContent = c;
+    if(/\d/.test(c)) s.className = "n";
+    else if(!/[a-z]/i.test(c)) s.className = "s";
+    el.appendChild(s);
+  }
+}
+
+const grade = b => b < 40 ? "약함" : b < 60 ? "보통" : b < 80 ? "강함" : "매우 강함";
+function rate(prefix, bits, len){
+  $(prefix+"Meter").value = Math.min(bits, 100);
+  $(prefix+"Info").textContent = `${grade(bits)} (약 ${Math.round(bits)}비트, ${len}자)` + (len < 15 ? " · 비밀번호만으로 로그인한다면 15자 이상을 권장합니다." : "");
+}
+
+function makeRandom(){
+  $("lenVal").textContent = $("len").value;
+  let sets = [];
+  if($("up").checked) sets.push("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+  if($("low").checked) sets.push("abcdefghijklmnopqrstuvwxyz");
+  if($("dig").checked) sets.push("0123456789");
+  if($("spc").checked) sets.push([...picked].join(""));
+  if($("amb").checked) sets = sets.map(s => s.replace(/[l1IO0]/g, ""));
+  sets = sets.filter(Boolean);
+  if(!sets.length){
+    $("rOut").textContent = ""; $("rMeter").value = 0;
+    $("rInfo").textContent = "문자 종류를 하나 이상 선택하세요.";
+    return;
+  }
+  const pool = sets.join(""), len = +$("len").value;
+  let pw;
+  do pw = Array.from({length:len}, () => pick(pool)).join("");
+  while(!sets.every(s => [...pw].some(c => s.includes(c))));
+  paint($("rOut"), pw);
+  rate("r", len * Math.log2(pool.length), len);
+}
+
+const WORDS = [...new Set(("하늘 바다 구름 나무 바람 노을 새벽 아침 저녁 달빛 햇살 별빛 소나기 무지개 안개 이슬 서리 눈꽃 얼음 파도 모래 자갈 바위 언덕 골짜기 계곡 폭포 호수 연못 냇물 들판 초원 숲길 오솔길 정원 화분 씨앗 새싹 잎새 뿌리 열매 단풍 낙엽 벚꽃 장미 백합 튤립 국화 민들레 해바라기 " +
+"사과 포도 딸기 수박 참외 복숭아 자두 살구 감귤 유자 레몬 망고 앵두 대추 밤톨 호두 땅콩 감자 고구마 당근 오이 호박 가지 양파 마늘 버섯 배추 상추 " +
+"국수 만두 김밥 떡국 찐빵 호떡 붕어빵 솜사탕 사탕 과자 식빵 우유 치즈 꿀단지 녹차 보리차 " +
+"토끼 거북 사슴 여우 늑대 호랑이 사자 코끼리 기린 하마 판다 다람쥐 고슴도치 두더지 수달 너구리 고래 상어 문어 오징어 새우 꽃게 조개 달팽이 나비 꿀벌 잠자리 반딧불 참새 제비 까치 부엉이 독수리 두루미 펭귄 오리 병아리 송아지 망아지 강아지 " +
+"연필 공책 지우개 가위 색종이 물감 붓글씨 책상 의자 창문 대문 지붕 마루 계단 우산 장갑 모자 신발 양말 목도리 단추 거울 시계 달력 편지 우표 지도 나침반 등대 돛단배 기차 버스 자전거 마차 썰매 풍선 팽이 구슬 " +
+"피아노 기타 북소리 피리 종소리 노래 그림 사진 영화 소풍 여행 산책 축제 마을 시장 학교 공원 다리 분수 탑골 섬마을 우체통 가로등 신호등 " +
+"보석 진주 수정 은빛 금빛 초록 파랑 노랑 보라 분홍 주황 연두 하양 검정").split(" "))];
+
+const CHO = "r R s e E f a q Q t T d w W c z x v g".split(" ");
+const JUNG = "k o i O j p u P h hk ho hl y n nj np nl b m ml l".split(" ");
+const JONG = ["", ..."r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g".split(" ")];
+const toKeys = w => [...w].map(ch => {
+  const c = ch.charCodeAt(0) - 0xAC00;
+  return CHO[Math.floor(c/588)] + JUNG[Math.floor(c%588/28)] + JONG[c%28];
+}).join("");
+
+let chosen = [], digits = "", mark = "";
+function newWords(){
+  chosen = Array.from({length:6}, () => pick(WORDS));
+  digits = "" + rnd(10) + rnd(10);
+  mark = pick(SAFE);
+  showWords();
+}
+function showWords(){
+  const n = +$("cnt").value, words = chosen.slice(0, n);
+  $("cntVal").textContent = n;
+  let pw = words.map(toKeys).map(k => $("cap").checked ? k[0].toUpperCase() + k.slice(1) : k).join("");
+  let bits = n * Math.log2(WORDS.length), tail = "";
+  if($("wNum").checked){ tail += digits; bits += Math.log2(100); }
+  if($("wSym").checked){ tail += mark; bits += Math.log2(SAFE.length); }
+  $("kor").textContent = words.join(" · ") + (tail ? "  + " + tail : "");
+  paint($("wOut"), pw + tail);
+  rate("w", bits, (pw + tail).length);
+}
+
+function check(){
+  const p = $("pw").value, tips = [];
+  if(!p){ $("cMeter").value = 0; $("cInfo").textContent = "비밀번호를 입력하면 결과가 나옵니다."; $("tips").textContent = ""; return; }
+  let pool = 0;
+  if(/[a-z]/.test(p)) pool += 26;
+  if(/[A-Z]/.test(p)) pool += 26;
+  if(/\d/.test(p)) pool += 10;
+  if(/[^a-zA-Z\d]/.test(p)) pool += 33;
+  const len = [...p].length;
+  let bits = len * Math.log2(pool);
+  const l = p.toLowerCase();
+  if(/password|passw0rd|qwer|asdf|zxcv|1q2w|admin|iloveyou|letmein|welcome|dkssud|tkfkd/.test(l)){ bits *= .5; tips.push("흔히 쓰는 단어나 자판 배열이 들어 있습니다."); }
+  if(/(.)\1\1/.test(p)){ bits *= .7; tips.push("같은 문자가 3번 이상 반복됩니다."); }
+  if(/012|123|234|345|456|567|678|789|987|654|321|abc|bcd|cde|xyz/.test(l)){ bits *= .7; tips.push("연속된 숫자나 글자가 있습니다."); }
+  if(/19\d\d|20\d\d/.test(p)){ bits *= .85; tips.push("연도나 생일로 보이는 숫자가 있습니다."); }
+  if(/^(.+?)\1+$/.test(p)){ bits *= .5; tips.push("같은 묶음이 반복됩니다."); }
+  if(len < 15) tips.push("15자 이상으로 늘리면 훨씬 안전합니다.");
+  if(len < 8 || /^\d+$/.test(p)) bits = Math.min(bits, 35);
+  $("cMeter").value = Math.min(bits, 100);
+  $("cInfo").textContent = `${grade(bits)} (약 ${Math.round(bits)}비트, ${len}자)`;
+  $("tips").textContent = "";
+  tips.forEach(t => { const e = document.createElement("p"); e.textContent = t; $("tips").appendChild(e); });
+}
+
+async function copy(btn){
+  const text = $(btn.dataset.copy).textContent;
+  if(!text) return;
+  let ok = true;
+  try{ await navigator.clipboard.writeText(text); }
+  catch(e){
+    const t = document.createElement("textarea");
+    t.value = text; document.body.appendChild(t); t.select();
+    ok = document.execCommand("copy"); t.remove();
+  }
+  btn.textContent = ok ? "복사됨" : "복사 실패";
+  setTimeout(() => btn.textContent = "복사", 1500);
+}
+
+function drawChips(){
+  $("chips").textContent = "";
+  for(const c of SYM){
+    const b = document.createElement("button");
+    b.textContent = c;
+    b.className = picked.has(c) ? "on" : "";
+    b.setAttribute("aria-pressed", picked.has(c));
+    b.onclick = () => { picked.has(c) ? picked.delete(c) : picked.add(c); drawChips(); makeRandom(); };
+    $("chips").appendChild(b);
+  }
+}
+
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach(x => {
+    x.classList.toggle("on", x === b);
+    $(x.dataset.tab).hidden = x !== b;
+  });
+});
+document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copy(b));
+["len","up","low","dig","spc","amb"].forEach(id => $(id).oninput = makeRandom);
+["cnt","cap","wNum","wSym"].forEach(id => $(id).oninput = showWords);
+$("rNew").onclick = makeRandom;
+$("wNew").onclick = newWords;
+$("safe").onclick = () => { picked = new Set(SAFE); drawChips(); makeRandom(); };
+$("all").onclick = () => { picked = new Set(SYM); drawChips(); makeRandom(); };
+$("pw").oninput = check;
+$("show").onchange = () => $("pw").type = $("show").checked ? "text" : "password";
+
+drawChips(); makeRandom(); newWords();
+</script>
+</body>
+</html>

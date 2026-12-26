@@ -27,6 +27,10 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 14px}
 button:focus-visible,input:focus-visible{outline:3px solid #8aa6f0;outline-offset:2px}
 [hidden]{display:none!important}
+.del{background:#fde2e2;border-color:#f3b4b4;color:#9b1c1c}
+.cp{background:#dcf5e3;border-color:#a6ddb8;color:#14532d}
+.row>button{padding:6px 8px;white-space:nowrap}
+.row>.del{flex:none}
 nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}
 .on{background:var(--ink);border-color:var(--ink);color:#fff}
 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
@@ -56,7 +60,7 @@ meter{width:100%;height:14px}
   <output id="rOut"></output>
   <meter id="rMeter" min="0" max="100" low="40" high="60" optimum="90"></meter>
   <p id="rInfo"></p>
-  <div class="row"><button class="primary" id="rNew">새로 만들기</button><button data-copy="rOut">복사</button></div>
+  <div class="row"><button class="primary" id="rNew">새로 만들기</button><button class="cp" data-copy="rOut">복사</button></div>
   <div class="len"><label for="len"><span>길이 <b id="lenVal">16</b>자</span></label><input type="range" id="len" min="8" max="24" value="16"></div>
   <details>
   <summary>문자 종류 설정</summary>
@@ -83,7 +87,7 @@ meter{width:100%;height:14px}
   <output id="wOut"></output>
   <meter id="wMeter" min="0" max="100" low="40" high="60" optimum="90"></meter>
   <p id="wInfo"></p>
-  <div class="row"><button class="primary" id="wNew">새로 만들기</button><button data-copy="wOut">복사</button></div>
+  <div class="row"><button class="primary" id="wNew">새로 만들기</button><button class="del" id="wClr">초기화</button><button class="cp" data-copy="wOut">복사</button></div>
   <details>
   <summary>추가 설정</summary>
   <div class="opts">
@@ -96,7 +100,7 @@ meter{width:100%;height:14px}
 
 <section id="check" hidden>
   <label for="pw">검사할 비밀번호</label>
-  <div class="pwrow"><input class="text" type="password" id="pw" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="clr">초기화</button></div>
+  <div class="pwrow"><input class="text" type="password" id="pw" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="del" id="clr">초기화</button></div>
   <label><input type="checkbox" id="show">입력한 내용 보기</label>
   <meter id="cMeter" min="0" max="100" low="40" high="60" optimum="90" value="0"></meter>
   <p id="cInfo">비밀번호를 입력하면 결과가 나옵니다.</p>
@@ -235,7 +239,7 @@ async function copy(btn){
     t.value = text; document.body.appendChild(t); t.select();
     ok = document.execCommand("copy"); t.remove();
   }
-  btn.textContent = ok ? "복사됨" : "복사 실패";
+  btn.textContent = ok ? "✓ 복사됨" : "복사 실패";
   setTimeout(() => btn.textContent = "복사", 1500);
 }
 
@@ -265,6 +269,7 @@ $("wNew").onclick = newWords;
 $("safe").onclick = () => { picked = new Set(SAFE); drawChips(); makeRandom(); };
 $("all").onclick = () => { picked = new Set(SYM); drawChips(); makeRandom(); };
 $("pw").oninput = check;
+$("wClr").onclick = () => { [1,2,3,4].forEach(i => $("w"+i).value = ""); showWords(); $("w1").focus(); };
 $("clr").onclick = () => { $("pw").value = ""; check(); $("pw").focus(); };
 $("show").onchange = () => $("pw").type = $("show").checked ? "text" : "password";
 

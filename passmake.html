@@ -9,7 +9,14 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
 main{max-width:560px;margin:0 auto;padding:24px 16px 40px}
-h1{margin:0 0 4px;font-size:1.6rem}
+h1{display:flex;align-items:center;justify-content:center;gap:10px;margin:0;font-size:1.5rem}
+h1 svg{width:36px;height:36px;flex:none}
+summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;font-weight:600}
+summary::before{content:"▸"}
+details[open]>summary::before{content:"▾"}
+.opts{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.len{display:flex;align-items:center;gap:12px;margin:4px 0}
+.len label{flex:none}
 p{margin:6px 0;color:var(--sub);font-size:.9rem}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 14px}
@@ -33,12 +40,11 @@ meter{width:100%;height:14px}
 </head>
 <body>
 <main>
-<h1>비밀번호 생성기</h1>
-<p>모든 작업은 이 기기 안에서만 처리되며, 저장하거나 전송하지 않습니다.</p>
+<h1><svg viewBox="0 0 2048 2048" aria-hidden="true"><rect width="2048" height="2048" rx="460" fill="#1f4fd1"/><path fill="#fff" d="M1024 300L1600 500C1600 1180 1450 1520 1024 1760C598 1520 448 1180 448 500Z"/><circle cx="1024" cy="870" r="170" fill="#14213d"/><path fill="#14213d" d="M950 960H1098L1170 1330H878Z"/></svg>비밀번호 생성기</h1>
 <nav>
-  <button data-tab="rand" class="on">랜덤</button>
-  <button data-tab="word">외우기 쉬운</button>
-  <button data-tab="check">강도 검사</button>
+  <button data-tab="rand" class="on">Random</button>
+  <button data-tab="word">Memorable</button>
+  <button data-tab="check">Check</button>
 </nav>
 
 <section id="rand">
@@ -46,15 +52,18 @@ meter{width:100%;height:14px}
   <meter id="rMeter" min="0" max="100" low="40" high="60" optimum="90"></meter>
   <p id="rInfo"></p>
   <div class="row"><button class="primary" id="rNew">새로 만들기</button><button data-copy="rOut">복사</button></div>
-  <label for="len">길이 <b id="lenVal">16</b>자</label>
-  <input type="range" id="len" min="8" max="64" value="16">
+  <div class="len"><label for="len"><span>길이 <b id="lenVal">16</b>자</span></label><input type="range" id="len" min="8" max="24" value="16"></div>
+  <details>
+  <summary>문자 종류 설정</summary>
+  <div class="opts">
   <label><input type="checkbox" id="up" checked>대문자 (A-Z)</label>
   <label><input type="checkbox" id="low" checked>소문자 (a-z)</label>
   <label><input type="checkbox" id="dig" checked>숫자 (0-9)</label>
   <label><input type="checkbox" id="spc" checked>특수문자</label>
+  </div>
   <div class="row"><button id="safe">자주 허용되는 것만</button><button id="all">전체 선택</button></div>
   <div class="chips" id="chips"></div>
-  <label><input type="checkbox" id="amb" checked>헷갈리는 문자 제외 (l 1 I O 0)</label>
+  </details>
 </section>
 
 <section id="word" hidden>
@@ -66,9 +75,14 @@ meter{width:100%;height:14px}
   <div class="row"><button class="primary" id="wNew">새로 만들기</button><button data-copy="wOut">복사</button></div>
   <label for="cnt">단어 수 <b id="cntVal">4</b>개</label>
   <input type="range" id="cnt" min="3" max="6" value="4">
+  <details>
+  <summary>추가 설정</summary>
+  <div class="opts">
   <label><input type="checkbox" id="cap" checked>첫 글자 대문자</label>
   <label><input type="checkbox" id="wNum" checked>끝에 숫자 2개</label>
   <label><input type="checkbox" id="wSym" checked>끝에 특수문자 1개</label>
+  </div>
+  </details>
 </section>
 
 <section id="check" hidden>
@@ -120,7 +134,7 @@ function makeRandom(){
   if($("low").checked) sets.push("abcdefghijklmnopqrstuvwxyz");
   if($("dig").checked) sets.push("0123456789");
   if($("spc").checked) sets.push([...picked].join(""));
-  if($("amb").checked) sets = sets.map(s => s.replace(/[l1IO0]/g, ""));
+  sets = sets.map(s => s.replace(/[l1IO0]/g, ""));
   sets = sets.filter(Boolean);
   if(!sets.length){
     $("rOut").textContent = ""; $("rMeter").value = 0;
@@ -227,7 +241,7 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
   });
 });
 document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copy(b));
-["len","up","low","dig","spc","amb"].forEach(id => $(id).oninput = makeRandom);
+["len","up","low","dig","spc"].forEach(id => $(id).oninput = makeRandom);
 ["cnt","cap","wNum","wSym"].forEach(id => $(id).oninput = showWords);
 $("rNew").onclick = makeRandom;
 $("wNew").onclick = newWords;

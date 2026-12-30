@@ -775,6 +775,31 @@
     .turn-next, .turn-prev, .sheet, .dialog, .modal-overlay { animation: none !important; }
     .toast { transition: none; }
   }
+
+  /* === 공휴일 (토요일·일요일 색보다 뒤에 두어 빨간색이 우선) === */
+  .cell.hol .cell-num, .mini-cell.hol,
+  .mitem-date.hol b, .mitem-date.hol span,
+  .day.hol .day-num, .day.hol .day-name,
+  .editor-date.hol .editor-date-main,
+  .sresult-date.hol { color: var(--sun); }
+  .day-head .day-hol { font-size: 19px; color: var(--sun); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hol-open { font-family: var(--font-hand); font-size: 21px; line-height: 1; color: var(--sun); padding: 7px 8px 5px; border-radius: 10px; white-space: nowrap; flex-shrink: 0; }
+  .hol-open:active { background: rgba(255, 250, 243, 0.6); }
+  .hol-year { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; flex-shrink: 0; }
+  .hol-year span { font-family: var(--font-hand); font-size: 28px; line-height: 1; min-width: 92px; text-align: center; }
+  .hol-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex-shrink: 0; }
+  .hol-form label { display: block; min-width: 0; font-size: 12px; color: var(--ink-soft); }
+  .hol-form input { display: block; width: 100%; min-width: 0; height: 40px; margin-top: 2px; padding: 0 10px; font-size: 16px; color: var(--ink); background: #fffdf9; border: 1.5px solid var(--rule-strong); border-radius: 10px; }
+  .hol-form .hol-wide, .hol-form .editor-save { grid-column: 1 / -1; }
+  .hol-form .editor-save { padding: 10px; }
+  .hol-form .editor-save:disabled { opacity: 0.5; }
+  .hol-list { flex: 1; min-height: 80px; overflow-y: auto; margin-top: 12px; }
+  .hol-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--rule); }
+  .hol-info { flex: 1; min-width: 0; word-break: break-word; }
+  .hol-info b { display: block; color: var(--sun); }
+  .hol-info span { font-size: 12.5px; color: var(--ink-soft); }
+  .hol-row .btn-delete { flex: none; padding: 6px 12px; font-size: 13px; }
+  @media (min-width: 900px) { .modal-overlay#holidayModal { align-items: center; padding: 24px; } }
 </style>
 </head>
 <body>
@@ -796,6 +821,7 @@
       <button class="back-btn" id="backBtn" aria-label="달력으로" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
+      <button class="hol-open" id="holBtn">공휴일</button>
       <div class="sync-bar" id="sync-bar"></div>
     </div>
     <div class="brand">
@@ -940,6 +966,29 @@
   </div>
 </div>
 
+<!-- 공휴일 입력 모달 -->
+<div class="modal-overlay" id="holidayModal">
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="editor-head">
+      <button class="editor-cancel" id="holClose">닫기</button>
+      <div class="editor-date"><span class="editor-date-main">공휴일</span></div>
+      <span style="width:54px"></span>
+    </div>
+    <div class="hol-year">
+      <button class="nav-btn" id="holPrev" aria-label="지난 해"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <span id="holYear"></span>
+      <button class="nav-btn" id="holNext" aria-label="다음 해"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
+    </div>
+    <div class="hol-form">
+      <label class="hol-wide">이름<input type="text" id="holName" maxlength="20" placeholder="예: 추석" autocomplete="off" enterkeyhint="done"></label>
+      <label>시작일<input type="date" id="holStart"></label>
+      <label>종료일<input type="date" id="holEnd"></label>
+      <button class="editor-save" id="holAdd">추가</button>
+    </div>
+    <div class="hol-list" id="holList"></div>
+  </div>
+</div>
+
 <!-- 확인 모달 -->
 <div class="modal-overlay center" id="confirmModal">
   <div class="dialog" onclick="event.stopPropagation()">
@@ -966,6 +1015,7 @@ const LS_PREFIX  = 'zDiary77_';
 const LS_AK      = 'zDiary77_ak';
 const LS_CACHE   = 'zDiary77_cache';
 const LS_PENDING = 'zDiary77_pending';
+const LS_HOL     = 'zDiary77_hol';
 const HS_KEY     = 'zDiary77';           // history.state 키
 const PIN_LEN    = 6;
 
@@ -986,6 +1036,10 @@ let flushing = false, pulling = false, lastPullAt = 0;
 let authFailCount = 0;
 const AUTH_FAIL_MAX = 3;
 let resetListMode = null;
+let holidays = [];         // [{ id, s: 시작일, e: 종료일, n: 이름 }]
+let holYear = new Date().getFullYear();
+let holDelId = null;
+let holSeq = 0;
 
 /* ---------- 날짜 유틸 ---------- */
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -995,7 +1049,8 @@ function addDays(d, n) { const x = new Date(d.getFullYear(), d.getMonth(), d.get
 function firstOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
 function mondayOf(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
 function todayKey() { return ymd(new Date()); }
-function dowClass(d) { const w = d.getDay(); return w === 0 ? 'sun' : (w === 6 ? 'sat' : ''); }
+function holName(k) { return holidays.filter(h => h.s <= k && k <= h.e).map(h => h.n).join(', '); }
+function dowClass(d) { const w = d.getDay(); return (w === 0 ? 'sun' : (w === 6 ? 'sat' : '')) + (holName(ymd(d)) ? ' hol' : ''); }
 
 /* ---------- 기본 유틸 ---------- */
 function getAK() { return localStorage.getItem(LS_AK); }
@@ -1032,6 +1087,7 @@ function saveCache() {
 function loadCache() {
   try { const c = localStorage.getItem(LS_CACHE); if (c) entries = JSON.parse(c) || {}; } catch (_) { entries = {}; }
   try { const p = localStorage.getItem(LS_PENDING); if (p) pending = JSON.parse(p) || {}; } catch (_) { pending = {}; }
+  try { const h = localStorage.getItem(LS_HOL); if (h) holidays = JSON.parse(h) || []; } catch (_) { holidays = []; }
 }
 function pendingCount() { return Object.keys(pending).length; }
 
@@ -1103,6 +1159,7 @@ async function doLogout() {
   Object.keys(localStorage).forEach(k => { if (k.startsWith(LS_PREFIX)) localStorage.removeItem(k); });
   entries = {};
   pending = {};
+  holidays = [];
   renderAll();
   document.getElementById('login-overlay').classList.add('active');
   document.getElementById('login-btn').disabled = false;
@@ -1201,6 +1258,88 @@ async function flushPending() {
 async function syncNow() {
   await flushPending();
   await pullFromServer();
+  await pullHolidays();
+}
+
+/* ---------- 공휴일 (직접 입력, 서버 저장) ---------- */
+async function pullHolidays() {
+  const key = getAK();
+  if (!key) return false;
+  const seq = ++holSeq;
+  try {
+    const r = await rpc('zDiary77_hol_list', { p_key: key });
+    if (!r.ok) return false;
+    const data = await r.json();
+    if (seq !== holSeq || getAK() !== key || !Array.isArray(data)) return false;
+    holidays = data;
+    try { localStorage.setItem(LS_HOL, JSON.stringify(holidays)); } catch (_) {}
+    renderAll();
+    renderHolList();
+    return true;
+  } catch (_) { return false; }
+}
+
+async function changeHoliday(fn, args, done) {
+  const key = getAK();
+  if (!key) return false;
+  try {
+    const r = await rpc(fn, Object.assign({ p_key: key }, args));
+    const res = r.ok ? await r.json() : null;
+    if (!res || !res.ok) { toast('저장하지 못했습니다'); return false; }
+    await pullHolidays();
+    toast(done);
+    return true;
+  } catch (_) { toast('인터넷 연결을 확인해 주세요'); return false; }
+}
+
+function renderHolList() {
+  document.getElementById('holYear').textContent = holYear + '년';
+  const y = String(holYear);
+  const rows = holidays.filter(h => h.s.slice(0, 4) <= y && y <= h.e.slice(0, 4));
+  const fmt = k => { const d = parseYmd(k); return `${d.getMonth() + 1}월 ${d.getDate()}일(${DOW[d.getDay()]})`; };
+  document.getElementById('holList').innerHTML = rows.length
+    ? rows.map(h => `<div class="hol-row"><div class="hol-info"><b>${escapeHtml(h.n)}</b><span>${fmt(h.s)}${h.e !== h.s ? ' ~ ' + fmt(h.e) : ''}</span></div>` +
+                    `<button class="btn-delete" data-hol-del="${h.id}">삭제</button></div>`).join('')
+    : '<div class="empty-note">이 해에 넣은 공휴일이 없습니다.</div>';
+}
+
+// 고른 연도에 맞춰 날짜 칸을 미리 채운다 (달력 선택창이 그 해에서 열리도록)
+function setHolYear(y) {
+  holYear = y;
+  const t = todayKey();
+  const k = t.startsWith(y + '-') ? t : y + '-01-01';
+  document.getElementById('holStart').value = k;
+  document.getElementById('holEnd').value = k;
+  document.getElementById('holEnd').dataset.auto = '1';
+  renderHolList();
+}
+
+function openHoliday() {
+  if (layers.length !== 0) return;
+  if (!pushLayer('holiday')) return;
+  document.getElementById('holName').value = '';
+  setHolYear(viewMonth.getFullYear());
+  document.getElementById('holidayModal').classList.add('show');
+  pullHolidays();
+}
+
+async function addHoliday() {
+  const n = document.getElementById('holName').value.trim();
+  const s = document.getElementById('holStart').value;
+  const e = document.getElementById('holEnd').value || s;
+  if (!n) { toast('이름을 입력해 주세요'); return; }
+  if (!s) { toast('시작일을 골라 주세요'); return; }
+  if (e < s) { toast('종료일이 시작일보다 빠릅니다'); return; }
+  if ((parseYmd(e) - parseYmd(s)) / 86400000 > 60) { toast('한 번에 61일까지 넣을 수 있습니다'); return; }
+  const btn = document.getElementById('holAdd');
+  btn.disabled = true;
+  if (await changeHoliday('zDiary77_hol_add', { p_start: s, p_end: e, p_name: n }, '공휴일을 추가했습니다')) {
+    document.getElementById('holName').value = '';
+    document.getElementById('holEnd').dataset.auto = '1';
+    holYear = +s.slice(0, 4);
+    renderHolList();
+  }
+  btn.disabled = false;
 }
 
 /* =========================================================
@@ -1287,6 +1426,8 @@ function teardownLayer(type) {
   } else if (type === 'editor') {
     document.getElementById('editorModal').classList.remove('show');
     resetEditor();
+  } else if (type === 'holiday') {
+    document.getElementById('holidayModal').classList.remove('show');
   } else if (type === 'confirm') {
     document.getElementById('confirmModal').classList.remove('show');
     confirmAction = null;
@@ -1323,6 +1464,7 @@ function showView(name) {
   document.getElementById('backBtn').hidden = name === 'cal';
   document.getElementById('sync-bar').hidden = name !== 'cal';
   document.getElementById('searchBtn').hidden = name !== 'cal';
+  document.getElementById('holBtn').hidden = name !== 'cal';
   document.getElementById('logoutBtn').hidden = name !== 'cal';
   document.getElementById('stage').scrollTop = 0;
 }
@@ -1502,6 +1644,8 @@ function renderWeek(dir) {
     const k = ymd(d);
     const e = entries[k];
     const cls = ['day', 'dow-' + d.getDay()];
+    const hn = holName(k);
+    if (hn) cls.push('hol');
     if (k === tk) cls.push('today');
     if (k === selDate) cls.push('sel');
     const showMonth = i === 0 || d.getDate() === 1;
@@ -1509,6 +1653,7 @@ function renderWeek(dir) {
            `<span class="day-head"><span class="day-num">${d.getDate()}</span>` +
            `<span class="day-name">${DOW[d.getDay()]}요일</span>` +
            (showMonth ? `<span class="day-month">${d.getMonth() + 1}월</span>` : '') +
+           (hn ? `<span class="day-hol">${escapeHtml(hn)}</span>` : '') +
            `</span><span class="day-body">${e ? escapeHtml(stripZws(e.c)) : ''}</span></button>`;
   };
   let left = '', right = '';
@@ -1618,7 +1763,7 @@ function renderSearch() {
   const item = (k) => {
     const d = parseYmd(k);
     return `<button class="sresult" data-date="${k}">` +
-           `<div class="sresult-date">${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일</div>` +
+           `<div class="sresult-date${holName(k) ? ' hol' : ''}">${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일</div>` +
            `<div class="sresult-text">${highlight(snippet(entries[k].c, q), q)}</div></button>`;
   };
   list.innerHTML = keys.map(item).join('');
@@ -1716,7 +1861,7 @@ function openEditor(dateKey) {
   const dateBox = document.getElementById('editorDate');
   dateBox.className = 'editor-date ' + dowClass(d);
   document.getElementById('editorDateMain').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${DOW[d.getDay()]}요일`;
-  document.getElementById('editorDateSub').textContent = `${d.getFullYear()}년`;
+  document.getElementById('editorDateSub').textContent = `${d.getFullYear()}년` + (holName(dateKey) ? ` · ${holName(dateKey)}` : '');
   et.value = e ? e.c : '';
   document.getElementById('editorActions').style.display = e ? 'flex' : 'none';
   updateEditorLinks();
@@ -1774,6 +1919,10 @@ function askConfirm(action) {
     t.textContent = '이날 기록 지우기';
     m.textContent = '이날 적은 내용을 모두 지울까요? 지우면 되돌릴 수 없습니다.';
     ok.textContent = '지우기';
+  } else if (action === 'holdel') {
+    t.textContent = '공휴일 삭제';
+    m.textContent = '이 공휴일을 삭제할까요? 연휴는 기간 전체가 삭제됩니다.';
+    ok.textContent = '삭제';
   } else {
     t.textContent = '로그아웃';
     m.textContent = '이 기기에서 로그아웃할까요? 다시 열려면 PIN이 필요합니다.';
@@ -1796,6 +1945,9 @@ function doConfirm() {
     // 확인창 + 입력창을 함께 닫는다
     closeTo(Math.max(0, layers.length - 2));
     toast('이날 기록을 지웠습니다');
+  } else if (action === 'holdel') {
+    closeTop();
+    changeHoliday('zDiary77_hol_del', { p_id: holDelId }, '공휴일을 삭제했습니다');
   } else if (action === 'logout') {
     doLogout();
   } else {
@@ -1826,6 +1978,22 @@ function bindEvents() {
   document.getElementById('logoutBtn').addEventListener('click', () => askConfirm('logout'));
   document.getElementById('backBtn').addEventListener('click', () => closeTo(0));
   document.getElementById('searchBtn').addEventListener('click', openSearch);
+
+  // 공휴일
+  document.getElementById('holBtn').addEventListener('click', openHoliday);
+  document.getElementById('holClose').addEventListener('click', () => closeTop());
+  document.getElementById('holPrev').addEventListener('click', () => setHolYear(holYear - 1));
+  document.getElementById('holNext').addEventListener('click', () => setHolYear(holYear + 1));
+  document.getElementById('holAdd').addEventListener('click', addHoliday);
+  document.getElementById('holStart').addEventListener('change', (e) => {
+    const end = document.getElementById('holEnd');
+    if (!end.value || end.value < e.target.value || end.dataset.auto !== '0') end.value = e.target.value;
+  });
+  document.getElementById('holEnd').addEventListener('change', (e) => { e.target.dataset.auto = '0'; });
+  document.getElementById('holList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hol-del]');
+    if (b) { holDelId = Number(b.dataset.holDel); askConfirm('holdel'); }
+  });
 
   // 월 달력
   document.getElementById('calPrev').addEventListener('click', () => stepMonth(-1));

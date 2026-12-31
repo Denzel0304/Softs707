@@ -799,6 +799,43 @@
   .hol-info span { font-size: 12.5px; color: var(--ink-soft); }
   .hol-row .btn-delete { flex: none; padding: 6px 12px; font-size: 13px; }
   @media (min-width: 900px) { .modal-overlay#holidayModal { align-items: center; padding: 24px; } }
+  .topbar-right .sync-bar { flex: 0 1 auto; padding-right: 4px; }
+  /* 좁은 화면(달력): 메시지가 잘리지 않도록 간격과 제목 크기를 줄인다 */
+  @media (max-width: 599.98px) {
+    .topbar:has(#sync-bar:not([hidden])) { grid-template-columns: auto 1fr auto; gap: 2px; padding: 0 6px; }
+    .topbar:has(#sync-bar:not([hidden])) .brand { justify-self: center; font-size: 30px; gap: 4px; }
+    .topbar:has(#sync-bar:not([hidden])) .brand svg { width: 21px; height: 21px; }
+    .topbar:has(#sync-bar:not([hidden])) .icon-btn { width: 34px; }
+    .topbar:has(#sync-bar:not([hidden])) .hol-open { padding-left: 4px; padding-right: 4px; }
+    .topbar:has(#sync-bar:not([hidden])) .sync-bar { padding: 0; font-size: 11px; }
+  }
+  @media (max-width: 369.98px) {
+    .topbar:has(#sync-bar:not([hidden])) .brand { font-size: 26px; }
+    .topbar:has(#sync-bar:not([hidden])) .brand svg { display: none; }
+  }
+
+  /* === 날짜 선택 달력 === */
+  .hol-form .hol-date { display: block; width: 100%; height: 40px; margin-top: 2px; padding: 0 10px; text-align: center; white-space: nowrap; font-family: var(--font-hand); font-size: 21px; color: var(--ink); background: #fffdf9; border: 1.5px solid var(--rule-strong); border-radius: 10px; }
+  #pickModal { z-index: 105; }
+  .dialog.pick { padding: 16px 14px 14px; background-image: linear-gradient(to right, rgba(150, 90, 40, 0.10), rgba(150, 90, 40, 0) 16px); box-shadow: 2px 2px 0 var(--edge-1), 4px 4px 0 var(--edge-2), var(--shadow-lg); }
+  .pick-label { font-size: 12.5px; color: var(--ink-soft); text-align: center; }
+  .pick-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 6px; }
+  .pick-nav { display: flex; }
+  .pick-nav .nav-btn { width: 32px; height: 32px; }
+  .pick-title { font-family: var(--font-hand); font-size: 27px; line-height: 1; white-space: nowrap; }
+  .pick-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; text-align: center; }
+  .pick-dow { font-family: var(--font-hand); font-size: 19px; color: var(--ink-soft); padding-bottom: 3px; margin-bottom: 4px; border-bottom: 1.5px solid var(--rule-strong); }
+  .pick-dow span:first-child { color: var(--sun); }
+  .pick-dow span:last-child { color: var(--sat); }
+  .pick-cell { height: 38px; text-align: center; font-family: var(--font-hand); font-size: 23px; line-height: 1; border-radius: 10px; }
+  .pick-cell:hover { background: var(--paper-2); }
+  .pick-cell.sun, .pick-cell.hol { color: var(--sun); }
+  .pick-cell.sat:not(.hol) { color: var(--sat); }
+  .pick-cell.range { background: var(--accent-soft); border-radius: 0; }
+  .pick-cell.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .pick-cell.on { background: var(--accent); color: #fff; border-radius: 10px; }
+  .pick-cell:disabled { opacity: 0.25; cursor: default; background: none; }
+  .pick .dialog-actions { margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -821,7 +858,6 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
       <button class="hol-open" id="holBtn">공휴일</button>
-      <div class="sync-bar" id="sync-bar"></div>
     </div>
     <div class="brand">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -832,6 +868,7 @@
       다이어리
     </div>
     <div class="topbar-right">
+    <div class="sync-bar" id="sync-bar"></div>
     <button class="icon-btn" id="searchBtn" aria-label="기록 검색">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
     </button>
@@ -980,11 +1017,28 @@
     </div>
     <div class="hol-form">
       <label class="hol-wide">이름<input type="text" id="holName" maxlength="20" placeholder="예: 추석" autocomplete="off" enterkeyhint="done"></label>
-      <label>시작일<input type="date" id="holStart"></label>
-      <label>종료일<input type="date" id="holEnd"></label>
+      <label>시작일<input type="hidden" id="holStart"><button type="button" class="hol-date" id="holStartBtn" data-hol-pick="holStart"></button></label>
+      <label>종료일<input type="hidden" id="holEnd"><button type="button" class="hol-date" id="holEndBtn" data-hol-pick="holEnd"></button></label>
       <button class="editor-save" id="holAdd">추가</button>
     </div>
     <div class="hol-list" id="holList"></div>
+  </div>
+</div>
+
+<!-- 날짜 선택 달력 -->
+<div class="modal-overlay center" id="pickModal">
+  <div class="dialog pick">
+    <div class="pick-label" id="pickLabel"></div>
+    <div class="pick-head">
+      <span class="pick-nav"><button class="nav-btn" data-pick-step="-12" aria-label="지난 해"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="11 18 5 12 11 6"/><polyline points="19 18 13 12 19 6"/></svg></button><button class="nav-btn" data-pick-step="-1" aria-label="지난 달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button></span>
+      <span class="pick-title" id="pickTitle"></span>
+      <span class="pick-nav"><button class="nav-btn" data-pick-step="1" aria-label="다음 달"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button><button class="nav-btn" data-pick-step="12" aria-label="다음 해"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 18 11 12 5 6"/><polyline points="13 18 19 12 13 6"/></svg></button></span>
+    </div>
+    <div class="pick-grid pick-dow"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+    <div class="pick-grid" id="pickGrid"></div>
+    <div class="dialog-actions">
+      <button class="dialog-btn cancel" id="pickCancel">닫기</button>
+    </div>
   </div>
 </div>
 
@@ -1039,6 +1093,8 @@ let resetListMode = null;
 let holidays = [];         // [{ id, s: 시작일, e: 종료일, n: 이름 }]
 let holYear = new Date().getFullYear();
 let holDelId = null;
+let pickTarget = 'holStart';    // 날짜를 고르는 칸
+let pickMonth = null;           // 선택 달력에 보이는 달
 
 /* ---------- 날짜 유틸 ---------- */
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -1295,13 +1351,62 @@ function renderHolList() {
     : '<div class="empty-note">이 해에 넣은 공휴일이 없습니다.</div>';
 }
 
+function setHolDate(id, k) {
+  const d = parseYmd(k);
+  document.getElementById(id).value = k;
+  document.getElementById(id + 'Btn').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
+}
+
+function renderPick() {
+  const y = pickMonth.getFullYear(), m = pickMonth.getMonth();
+  const s = document.getElementById('holStart').value;
+  const e = document.getElementById('holEnd').value;
+  const sel = document.getElementById(pickTarget).value;
+  const today = todayKey();
+  document.getElementById('pickTitle').textContent = `${y}년 ${m + 1}월`;
+  let html = '<span></span>'.repeat(new Date(y, m, 1).getDay());
+  const last = new Date(y, m + 1, 0).getDate();
+  for (let i = 1; i <= last; i++) {
+    const d = new Date(y, m, i), k = ymd(d);
+    const cls = ['pick-cell', dowClass(d)];
+    if (pickTarget === 'holEnd' && k >= s && k <= e) cls.push('range');
+    if (k === today) cls.push('today');
+    if (k === sel) cls.push('on');
+    const off = pickTarget === 'holEnd' && k < s;
+    html += `<button class="${cls.join(' ')}" data-pick="${k}"${off ? ' disabled' : ''}>${i}</button>`;
+  }
+  document.getElementById('pickGrid').innerHTML = html;
+}
+
+function openPick(target) {
+  if (!pushLayer('pick')) return;
+  document.activeElement.blur();
+  pickTarget = target;
+  pickMonth = firstOfMonth(parseYmd(document.getElementById(target).value));
+  document.getElementById('pickLabel').textContent = target === 'holStart' ? '시작일 고르기' : '종료일 고르기';
+  renderPick();
+  document.getElementById('pickModal').classList.add('show');
+}
+
+function pickDate(k) {
+  const end = document.getElementById('holEnd');
+  if (pickTarget === 'holStart') {
+    setHolDate('holStart', k);
+    if (end.value < k || end.dataset.auto !== '0') setHolDate('holEnd', k);
+  } else {
+    setHolDate('holEnd', k);
+    end.dataset.auto = '0';
+  }
+  closeTop();
+}
+
 // 고른 연도에 맞춰 날짜 칸을 미리 채운다 (달력 선택창이 그 해에서 열리도록)
 function setHolYear(y) {
   holYear = y;
   const t = todayKey();
   const k = t.startsWith(y + '-') ? t : y + '-01-01';
-  document.getElementById('holStart').value = k;
-  document.getElementById('holEnd').value = k;
+  setHolDate('holStart', k);
+  setHolDate('holEnd', k);
   document.getElementById('holEnd').dataset.auto = '1';
   renderHolList();
 }
@@ -1415,6 +1520,8 @@ function teardownLayer(type) {
   } else if (type === 'editor') {
     document.getElementById('editorModal').classList.remove('show');
     resetEditor();
+  } else if (type === 'pick') {
+    document.getElementById('pickModal').classList.remove('show');
   } else if (type === 'holiday') {
     document.getElementById('holidayModal').classList.remove('show');
   } else if (type === 'confirm') {
@@ -1974,11 +2081,20 @@ function bindEvents() {
   document.getElementById('holPrev').addEventListener('click', () => setHolYear(holYear - 1));
   document.getElementById('holNext').addEventListener('click', () => setHolYear(holYear + 1));
   document.getElementById('holAdd').addEventListener('click', addHoliday);
-  document.getElementById('holStart').addEventListener('change', (e) => {
-    const end = document.getElementById('holEnd');
-    if (!end.value || end.value < e.target.value || end.dataset.auto !== '0') end.value = e.target.value;
+  document.querySelectorAll('[data-hol-pick]').forEach(btn => {
+    btn.addEventListener('click', () => openPick(btn.dataset.holPick));
   });
-  document.getElementById('holEnd').addEventListener('change', (e) => { e.target.dataset.auto = '0'; });
+  document.getElementById('pickCancel').addEventListener('click', () => closeTop());
+  document.getElementById('pickModal').addEventListener('click', (e) => {
+    const step = e.target.closest('[data-pick-step]');
+    if (step) {
+      pickMonth = new Date(pickMonth.getFullYear(), pickMonth.getMonth() + Number(step.dataset.pickStep), 1);
+      renderPick();
+      return;
+    }
+    const c = e.target.closest('[data-pick]');
+    if (c) pickDate(c.dataset.pick);
+  });
   document.getElementById('holList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-hol-del]');
     if (b) { holDelId = Number(b.dataset.holDel); askConfirm('holdel'); }

@@ -792,7 +792,6 @@
   .hol-form input { display: block; width: 100%; min-width: 0; height: 40px; margin-top: 2px; padding: 0 10px; font-size: 16px; color: var(--ink); background: #fffdf9; border: 1.5px solid var(--rule-strong); border-radius: 10px; }
   .hol-form .hol-wide, .hol-form .editor-save { grid-column: 1 / -1; }
   .hol-form .editor-save { padding: 10px; }
-  .hol-form .editor-save:disabled { opacity: 0.5; }
   .hol-list { flex: 1; min-height: 80px; overflow-y: auto; margin-top: 12px; }
   .hol-row { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid var(--rule); }
   .hol-info { flex: 1; min-width: 0; word-break: break-word; }
@@ -1016,6 +1015,7 @@ const LS_AK      = 'zDiary77_ak';
 const LS_CACHE   = 'zDiary77_cache';
 const LS_PENDING = 'zDiary77_pending';
 const LS_HOL     = 'zDiary77_hol';
+const HOL_ROW    = '1000-01-01';   // 공휴일 목록을 담는 zDiary의 전용 줄 (일기로 표시하지 않음)
 const HS_KEY     = 'zDiary77';           // history.state 키
 const PIN_LEN    = 6;
 
@@ -1039,7 +1039,6 @@ let resetListMode = null;
 let holidays = [];         // [{ id, s: 시작일, e: 종료일, n: 이름 }]
 let holYear = new Date().getFullYear();
 let holDelId = null;
-let holSeq = 0;
 
 /* ---------- 날짜 유틸 ---------- */
 function pad(n) { return String(n).padStart(2, '0'); }
@@ -1202,6 +1201,10 @@ async function pullFromServer() {
       if (pending[d] === '') delete next[d];
       else next[d] = { c: pending[d], u: (entries[d] && entries[d].u) || '' };
     });
+    // 공휴일 줄은 일기 목록에서 빼서 따로 보관한다
+    holidays = parseHolidays(next[HOL_ROW] && next[HOL_ROW].c);
+    delete next[HOL_ROW];
+    try { localStorage.setItem(LS_HOL, JSON.stringify(holidays)); } catch (_) {}
     entries = next;
     lastPullAt = Date.now();
     saveCache();
@@ -1258,38 +1261,27 @@ async function flushPending() {
 async function syncNow() {
   await flushPending();
   await pullFromServer();
-  await pullHolidays();
 }
 
-/* ---------- 공휴일 (직접 입력, 서버 저장) ---------- */
-async function pullHolidays() {
-  const key = getAK();
-  if (!key) return false;
-  const seq = ++holSeq;
-  try {
-    const r = await rpc('zDiary77_hol_list', { p_key: key });
-    if (!r.ok) return false;
-    const data = await r.json();
-    if (seq !== holSeq || getAK() !== key || !Array.isArray(data)) return false;
-    holidays = data;
-    try { localStorage.setItem(LS_HOL, JSON.stringify(holidays)); } catch (_) {}
-    renderAll();
-    renderHolList();
-    return true;
-  } catch (_) { return false; }
+/* ---------- 공휴일 (직접 입력, 기존 zDiary 테이블에 저장) ---------- */
+function parseHolidays(text) {
+  try { const a = JSON.parse(text || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; }
 }
 
-async function changeHoliday(fn, args, done) {
-  const key = getAK();
-  if (!key) return false;
-  try {
-    const r = await rpc(fn, Object.assign({ p_key: key }, args));
-    const res = r.ok ? await r.json() : null;
-    if (!res || !res.ok) { toast('저장하지 못했습니다'); return false; }
-    await pullHolidays();
-    toast(done);
-    return true;
-  } catch (_) { toast('인터넷 연결을 확인해 주세요'); return false; }
+// 일기와 같은 저장 대기 방식을 쓴다 (오프라인이면 연결될 때 전송)
+function saveHolidays(list, done) {
+  list.sort((a, b) => a.s.localeCompare(b.s) || a.id - b.id);
+  const text = JSON.stringify(list);
+  if (text.length > 20000) { toast('더 넣을 수 없습니다. 지난 공휴일을 정리해 주세요'); return false; }
+  holidays = list;
+  pending[HOL_ROW] = text;
+  try { localStorage.setItem(LS_HOL, text); } catch (_) {}
+  saveCache();
+  renderAll();
+  renderHolList();
+  flushPending();
+  toast(done);
+  return true;
 }
 
 function renderHolList() {
@@ -1320,10 +1312,10 @@ function openHoliday() {
   document.getElementById('holName').value = '';
   setHolYear(viewMonth.getFullYear());
   document.getElementById('holidayModal').classList.add('show');
-  pullHolidays();
+  syncNow();
 }
 
-async function addHoliday() {
+function addHoliday() {
   const n = document.getElementById('holName').value.trim();
   const s = document.getElementById('holStart').value;
   const e = document.getElementById('holEnd').value || s;
@@ -1331,15 +1323,12 @@ async function addHoliday() {
   if (!s) { toast('시작일을 골라 주세요'); return; }
   if (e < s) { toast('종료일이 시작일보다 빠릅니다'); return; }
   if ((parseYmd(e) - parseYmd(s)) / 86400000 > 60) { toast('한 번에 61일까지 넣을 수 있습니다'); return; }
-  const btn = document.getElementById('holAdd');
-  btn.disabled = true;
-  if (await changeHoliday('zDiary77_hol_add', { p_start: s, p_end: e, p_name: n }, '공휴일을 추가했습니다')) {
+  if (saveHolidays(holidays.concat({ id: Date.now(), s, e, n }), '공휴일을 추가했습니다')) {
     document.getElementById('holName').value = '';
     document.getElementById('holEnd').dataset.auto = '1';
     holYear = +s.slice(0, 4);
     renderHolList();
   }
-  btn.disabled = false;
 }
 
 /* =========================================================
@@ -1947,7 +1936,7 @@ function doConfirm() {
     toast('이날 기록을 지웠습니다');
   } else if (action === 'holdel') {
     closeTop();
-    changeHoliday('zDiary77_hol_del', { p_id: holDelId }, '공휴일을 삭제했습니다');
+    saveHolidays(holidays.filter(h => h.id !== holDelId), '공휴일을 삭제했습니다');
   } else if (action === 'logout') {
     doLogout();
   } else {

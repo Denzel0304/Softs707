@@ -746,6 +746,129 @@
     transform: translateX(-50%) translateY(0);
   }
 
+  /* ── START SCREEN (시작하기 첫 화면) ── */
+  .start-screen {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 32px;
+    padding-bottom: max(40px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(circle at 100% 0%, rgba(107,191,142,0.20) 0%, transparent 46%),
+      radial-gradient(circle at 0% 100%, rgba(74,158,107,0.14) 0%, transparent 48%),
+      var(--bg);
+    overflow: hidden;
+    cursor: pointer;
+    transition: opacity 0.5s ease 0.35s;
+  }
+  .start-screen.leaving { opacity: 0; }
+
+  .start-center, .start-bottom { transition: opacity 0.35s ease, transform 0.35s ease; }
+  .start-screen.leaving .start-center,
+  .start-screen.leaving .start-bottom { opacity: 0; transform: translateY(-8px); }
+
+  .start-center {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .start-emblem {
+    position: relative;
+    width: 132px; height: 132px;
+    margin-bottom: 40px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    box-shadow: var(--shadow-md);
+  }
+  /* 호흡하듯 천천히 퍼지는 원 */
+  .start-emblem::before, .start-emblem::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+    border: 1px solid var(--green-soft);
+    opacity: 0;
+    animation: startBreath 5s ease-out infinite;
+    pointer-events: none;
+  }
+  .start-emblem::after { animation-delay: 2.5s; }
+  @keyframes startBreath {
+    0%   { transform: scale(1);    opacity: 0; }
+    20%  { opacity: 0.7; }
+    100% { transform: scale(1.65); opacity: 0; }
+  }
+
+  .start-emblem svg { position: relative; display: block; width: 100%; height: 100%; }
+  .start-emblem path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: startDraw 0.9s ease-out forwards;
+  }
+  .start-emblem .sprout-leaf { fill-opacity: 0; animation: startDraw 0.9s ease-out forwards, startFill 0.6s ease forwards; }
+  .start-emblem .sprout-ground { animation-delay: 0.1s; }
+  .start-emblem .sprout-stem   { animation-delay: 0.35s; }
+  .start-emblem .sprout-left   { animation-delay: 0.8s, 1.3s; }
+  .start-emblem .sprout-right  { animation-delay: 1s, 1.5s; }
+  @keyframes startDraw { to { stroke-dashoffset: 0; } }
+  @keyframes startFill { to { fill-opacity: 1; } }
+
+  .start-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 54px;
+    font-weight: 400;
+    line-height: 1.1;
+    color: #1a1a1a;
+    letter-spacing: 0.02em;
+  }
+  .start-tagline {
+    margin-top: 14px;
+    font-family: 'Noto Serif KR', serif;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    word-break: keep-all;
+  }
+
+  .start-bottom { width: 100%; max-width: 300px; flex-shrink: 0; text-align: center; }
+  .start-btn {
+    width: 100%;
+    padding: 17px 24px;
+    border: none;
+    border-radius: 999px;
+    background: var(--green-1);
+    color: white;
+    font-family: 'Noto Sans KR', sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    box-shadow: var(--shadow-lg);
+    cursor: pointer;
+    transition: background var(--transition), transform 0.15s;
+  }
+  .start-btn:active { background: var(--green-2); transform: scale(0.98); }
+  .start-btn:focus-visible { outline: 3px solid var(--green-soft); outline-offset: 3px; }
+
+  @media (max-height: 480px) {
+    .start-emblem { width: 84px; height: 84px; margin-bottom: 16px; }
+    .start-title { font-size: 40px; }
+    .start-tagline { margin-top: 6px; }
+    .start-screen { padding-top: 16px; padding-bottom: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .start-emblem::before, .start-emblem::after { animation: none; }
+    .start-emblem path { animation: none !important; stroke-dashoffset: 0; fill-opacity: 1 !important; }
+  }
+
   /* Scrollbar */
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -828,6 +951,25 @@
       <!-- rendered by JS -->
     </div>
   </section>
+
+  <!-- START SCREEN: 첫 터치를 받아 배경음악과 문구 재생을 함께 시작 -->
+  <div class="start-screen" id="start-screen">
+    <div class="start-center">
+      <div class="start-emblem" aria-hidden="true">
+        <svg viewBox="0 0 120 120" fill="none" stroke="#4a9e6b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path class="sprout-ground" pathLength="1" d="M42 90 H78"/>
+          <path class="sprout-stem" pathLength="1" d="M60 90 C60 78 60 66 60 52"/>
+          <path class="sprout-leaf sprout-left" pathLength="1" fill="#e8f5eb" d="M60 70 C45 70 36 61 34 46 C49 46 60 55 60 70 Z"/>
+          <path class="sprout-leaf sprout-right" pathLength="1" fill="#d4edda" d="M60 56 C60 40 70 30 87 28 C87 45 77 56 60 56 Z"/>
+        </svg>
+      </div>
+      <h1 class="start-title">Rebuild</h1>
+      <p class="start-tagline">마음에 새기는 한 문장</p>
+    </div>
+    <div class="start-bottom">
+      <button class="start-btn" id="start-btn" type="button">시작하기</button>
+    </div>
+  </div>
 </div>
 
 <!-- ADD/EDIT PHRASE MODAL -->
@@ -1595,7 +1737,18 @@ history.replaceState({ rebuildBase: true }, '');
 document.getElementById('toggle-always').checked = isAlwaysMode;
 document.getElementById('toggle-emergency').checked = isEmergencyMode;
 document.getElementById('toggle-anxiety').checked = isAnxietyMode;
-showMain();
+
+// 시작 화면: 터치하면 메인 화면(문구 재생)을 시작한다.
+// 배경음악은 같은 터치가 아래 document 'click' 리스너(ensureBgmPlay)로 전달되어 재생된다.
+let appStarted = false;
+document.getElementById('start-screen').addEventListener('click', () => {
+  if (appStarted) return;
+  appStarted = true;
+  const startScreen = document.getElementById('start-screen');
+  startScreen.classList.add('leaving');
+  showMain();
+  setTimeout(() => startScreen.remove(), 900);
+});
 
 // ── 배경음악 자동재생 ──
 const bgm = document.getElementById('bgm');
